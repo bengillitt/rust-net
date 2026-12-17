@@ -13,14 +13,19 @@ type BatchedSample = (FlatMatrix, FlatMatrix);
 fn main() {
     let mut net = Network::new();
 
-    let dataset = create_mod_dataset(97, 0.7);
+    let dataset = create_mod_dataset(97, 0.5);
 
     let mut train_set = dataset.0;
     let mut test_set = dataset.1;
 
     for i in 0..50 {
         train_mod_addition(&mut net, Some(train_set.clone()));
-        evaluate_network(&mut net, &mut train_set, &mut test_set);
+        println!("Epoch: {}", (i+1)*100);
+        let train_accuracy = evaluate_network(&mut net, &mut train_set, &mut test_set);
+
+        if train_accuracy > 0.95 {
+            net.weight_decay = Some(0.0015);
+        }
     }
 
 }
@@ -33,7 +38,7 @@ fn train_mod_addition(network: &mut Network, training_data: Option<Vec<Sample>>)
         create_mod_dataset(97, 0.8).0
     };
 
-    let learning_rate = 0.05;
+    let learning_rate = 0.1;
     let epochs = 100; // How many times the algorithm goes over the training data
 
     let mut batched_train_set: Vec<BatchedSample> = dataset_to_batch(&mut train_set);
@@ -101,7 +106,7 @@ fn argmax(slice: &[f32]) -> usize {
         .unwrap_or(0)
 }
 
-fn evaluate_network(network: &mut Network, train_set: &mut [Sample], test_set: &mut [Sample]) {
+fn evaluate_network(network: &mut Network, train_set: &mut [Sample], test_set: &mut [Sample]) -> f64{
     let mut correct = 0;
 
     let mut total = 0;
@@ -161,6 +166,8 @@ fn evaluate_network(network: &mut Network, train_set: &mut [Sample], test_set: &
     let test_accuracy = (correct as f64 / total as f64) * 100.0;
 
     println!("Test Set Accuracy: {:.2}% ({}/{})", test_accuracy, correct, total);
+
+    return train_accuracy;
 }
 
 fn dataset_to_batch(dataset: &mut [Sample]) -> Vec<BatchedSample>{
