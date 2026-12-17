@@ -167,7 +167,7 @@ fn evaluate_network(network: &mut Network, train_set: &mut [Sample], test_set: &
 
     println!("Test Set Accuracy: {:.2}% ({}/{})", test_accuracy, correct, total);
 
-    return train_accuracy;
+    return train_accuracy / 100.0;
 }
 
 fn dataset_to_batch(dataset: &mut [Sample]) -> Vec<BatchedSample>{
