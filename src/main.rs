@@ -177,7 +177,9 @@ fn dataset_to_batch(dataset: &mut [Sample]) -> Vec<BatchedSample>{
 
     for sample in shuffled_dataset {
         batch_in.mat.extend(sample.0.clone());
+        batch_in.rows += 1;
         batch_target.mat.extend(sample.1.clone());
+        batch_target.rows += 1;
 
         if batch_in.rows % 32 == 0 {
             batches.push((batch_in.clone(), batch_target.clone()));
@@ -185,6 +187,8 @@ fn dataset_to_batch(dataset: &mut [Sample]) -> Vec<BatchedSample>{
             batch_target = FlatMatrix {mat: vec![], rows: 0};
         }
     }
+
+    batches.push((batch_in.clone(), batch_target.clone()));
 
     return batches;
 }
