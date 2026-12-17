@@ -187,8 +187,9 @@ fn dataset_to_batch(dataset: &mut [Sample]) -> Vec<BatchedSample>{
             batch_target = FlatMatrix {mat: vec![], rows: 0};
         }
     }
-
-    batches.push((batch_in.clone(), batch_target.clone()));
+    if (batch_in.rows > 0) {
+        batches.push((batch_in.clone(), batch_target.clone()));
+    }
 
     return batches;
 }
