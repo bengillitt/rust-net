@@ -7,19 +7,20 @@ use rand::seq::SliceRandom;
 
 use matrix_math::FlatMatrix;
 
-type Sample = (FlatMatrix, FlatMatrix);
+type Sample = (Vec<f32>, Vec<f32>);
+type BatchedSample = (FlatMatrix, FlatMatrix);
 
 fn main() {
     let mut net = Network::new();
 
-    let dataset = create_mod_dataset(97, 0.5);
+    let dataset = create_mod_dataset(97, 0.7);
 
-    let train_set = dataset.0;
-    let test_set = dataset.1;
+    let mut train_set = dataset.0;
+    let mut test_set = dataset.1;
 
-    for i in 0..10 {
+    for i in 0..50 {
         train_mod_addition(&mut net, Some(train_set.clone()));
-        evaluate_network(&mut net, &train_set, &test_set);
+        evaluate_network(&mut net, &mut train_set, &mut test_set);
     }
 
 }
@@ -32,17 +33,17 @@ fn train_mod_addition(network: &mut Network, training_data: Option<Vec<Sample>>)
         create_mod_dataset(97, 0.8).0
     };
 
-    let mut rng = rand::rng();
-
-    let learning_rate = 0.1;
+    let learning_rate = 0.05;
     let epochs = 100; // How many times the algorithm goes over the training data
 
-    for _epoch in 0..epochs {
-        train_set.shuffle(&mut rng);
+    let mut batched_train_set: Vec<BatchedSample> = dataset_to_batch(&mut train_set);
 
-        for (inputs, targets) in train_set.iter() {
+    for _epoch in 0..epochs {
+        for (inputs, targets) in batched_train_set.iter() {
             network.back_prop(inputs, targets, learning_rate);
         }
+
+        batched_train_set = dataset_to_batch(&mut train_set);
     }
 
 
@@ -61,10 +62,6 @@ fn train_mod_addition(network: &mut Network, training_data: Option<Vec<Sample>>)
 fn create_mod_dataset(p: usize, train_ratio: f64) -> (Vec<Sample>, Vec<Sample>) {
     let mut dataset: Vec<Sample> = Vec::with_capacity(p * p);
 
-    let mut batch_in = FlatMatrix {mat: vec![], rows: 0};
-    let mut batch_target = FlatMatrix {mat: vec![], rows: 0};
-
-
     for x in 0..p {
         for y in 0..p {
             let target_idx = (x + y) % p;
@@ -78,17 +75,7 @@ fn create_mod_dataset(p: usize, train_ratio: f64) -> (Vec<Sample>, Vec<Sample>) 
             let mut target = vec![0.0; p];
             target[target_idx] = 1.0;
 
-            batch_in.mat.extend(input.clone());
-            batch_in.rows = batch_in.rows + 1;
-            batch_target.mat.extend(target.clone());
-            batch_target.rows = batch_target.rows + 1;
-
-
-            if &batch_in.rows % 32 as usize == 0|| (x == p-1 && y == p-1) {
-                dataset.push((batch_in.clone(), batch_target.clone()));
-                batch_in = FlatMatrix {mat: vec![], rows: 0};
-                batch_target = FlatMatrix {mat: vec![], rows: 0};
-            }
+            dataset.push((input, target));
         }
     }
 
@@ -114,12 +101,15 @@ fn argmax(slice: &[f32]) -> usize {
         .unwrap_or(0)
 }
 
-fn evaluate_network(network: &mut Network, train_set: &[Sample], test_set: &[Sample]) {
+fn evaluate_network(network: &mut Network, train_set: &mut [Sample], test_set: &mut [Sample]) {
     let mut correct = 0;
 
     let mut total = 0;
 
-    for (inputs, targets) in train_set {
+    let batched_train_set = dataset_to_batch(train_set);
+    let batched_test_set = dataset_to_batch( test_set);
+
+    for (inputs, targets) in batched_train_set {
         // 1. Run forward pass on the 194-element input
         let predictions = network.forward_pass(inputs.clone()); // Ensure infer() returns Vec<f64> or &Vec<f64>
 
@@ -147,7 +137,7 @@ fn evaluate_network(network: &mut Network, train_set: &[Sample], test_set: &[Sam
     let mut correct = 0;
     let mut total = 0;
 
-    for (inputs, targets) in test_set {
+    for (inputs, targets) in batched_test_set {
         // 1. Run forward pass on the 194-element input
         let predictions = network.forward_pass(inputs.clone()); // Ensure forward_pass() returns Vec<f64> or &Vec<f64>
 
@@ -171,4 +161,30 @@ fn evaluate_network(network: &mut Network, train_set: &[Sample], test_set: &[Sam
     let test_accuracy = (correct as f64 / total as f64) * 100.0;
 
     println!("Test Set Accuracy: {:.2}% ({}/{})", test_accuracy, correct, total);
+}
+
+fn dataset_to_batch(dataset: &mut [Sample]) -> Vec<BatchedSample>{
+    let mut batches = Vec::with_capacity(dataset.len() / 32);
+
+    let shuffled_dataset = dataset;
+
+    let mut batch_in = FlatMatrix {mat: vec![], rows: 0};
+    let mut batch_target = FlatMatrix {mat: vec![], rows: 0};
+
+    let mut rng = rand::rng();
+    shuffled_dataset.shuffle(&mut rng);
+
+
+    for sample in shuffled_dataset {
+        batch_in.mat.extend(sample.0.clone());
+        batch_target.mat.extend(sample.1.clone());
+
+        if batch_in.rows % 32 == 0 {
+            batches.push((batch_in.clone(), batch_target.clone()));
+            batch_in = FlatMatrix {mat: vec![], rows: 0};
+            batch_target = FlatMatrix {mat: vec![], rows: 0};
+        }
+    }
+
+    return batches;
 }
